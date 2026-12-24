@@ -6,8 +6,8 @@ import { secrets } from "./secrets";
 
 // #region use
 /**
- * Whether the two strings have the same UTF-8 bytes, in time that depends on
- * the guess's length only: no early return at the first difference.
+ * Whether the two strings have the same UTF-8 bytes, with no early return at
+ * the first difference: the loop runs over the whole guess.
  */
 export function sameBytes(guess: string, value: string): boolean {
   const encoder = new TextEncoder();
