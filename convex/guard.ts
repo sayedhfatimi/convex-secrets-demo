@@ -26,6 +26,9 @@ export async function signedIn(
 }
 // #endregion
 
+/** The group a person's secrets live in. */
+export const groupOf = (person: Id<"users">): string => `user:${person}`;
+
 // #region require-person
 /**
  * The signed-in person and the group their secrets live in, both from
@@ -35,7 +38,7 @@ export async function requirePerson(
   ctx: QueryCtx | MutationCtx | ActionCtx,
 ): Promise<{ userId: Id<"users">; group: string }> {
   const userId = await signedIn(ctx);
-  return { userId, group: `user:${userId}` };
+  return { userId, group: groupOf(userId) };
 }
 // #endregion
 
