@@ -1,5 +1,5 @@
 import { SecretsError } from "@sayedhfatimi/convex-secrets";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
@@ -97,7 +97,11 @@ export const run = internalMutation({
     try {
       await erasePerson(ctx, due._id);
     } catch (e) {
-      const code = e instanceof SecretsError ? e.code : "ERROR";
+      let code = "ERROR";
+      if (e instanceof SecretsError) code = e.code;
+      else if (e instanceof ConvexError && typeof e.data?.code === "string") {
+        code = e.data.code;
+      }
       console.warn(`retention: skipped person ${due._id}: ${code}`);
       next = { after: due.createdAt, afterId: due._id };
     }
