@@ -26,6 +26,19 @@ export async function signedIn(
 }
 // #endregion
 
+// #region require-person
+/**
+ * The signed-in person and the group their secrets live in, both from
+ * `ctx.auth` only: no public function takes either as an argument.
+ */
+export async function requirePerson(
+  ctx: QueryCtx | MutationCtx | ActionCtx,
+): Promise<{ userId: Id<"users">; group: string }> {
+  const userId = await signedIn(ctx);
+  return { userId, group: `user:${userId}` };
+}
+// #endregion
+
 /** Take one `writes` token for the person; refuse when they are out. */
 export async function throttle(
   ctx: MutationCtx | ActionCtx,

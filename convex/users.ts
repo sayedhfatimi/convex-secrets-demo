@@ -6,7 +6,7 @@ import {
   type MutationCtx,
   query,
 } from "./_generated/server";
-import { BUSY, DAILY_LIMIT, refuse } from "./errors";
+import { BUSY, DAILY_LIMIT, refuse, surface } from "./errors";
 import { rateLimiter } from "./limits";
 
 // #region new-person
@@ -38,12 +38,12 @@ export const me = query({
     v.object({ id: v.id("users"), createdAt: v.number() }),
     v.null(),
   ),
-  handler: async (ctx) => {
+  handler: surface(async (ctx) => {
     const id = await getAuthUserId(ctx);
     if (id === null) return null;
     const user = await ctx.db.get("users", id);
     return user && { id: user._id, createdAt: user.createdAt };
-  },
+  }),
 });
 
 /** Whether a `users` row exists: the guard's check from an action. */
