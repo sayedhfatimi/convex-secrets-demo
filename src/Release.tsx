@@ -42,9 +42,9 @@ export function Release() {
     return <Refusal refusal={refusalOf(stored.error)} />;
   }
   const empty = stored.data.length === 0;
-  // `[]`: the group was emptied after the release was let through. Said even
-  // though the list is now empty and the data key may be gone.
-  const emptied = opened?.results.length === 0;
+  // `[]`: the group was emptied after the release was let through. Said while
+  // the list is still empty, even if the data key is gone.
+  const emptied = empty && opened?.results.length === 0;
   // Results only while no rotation has happened since the click.
   const shown = opened && !empty && opened.at === dekVersion ? opened : null;
 
