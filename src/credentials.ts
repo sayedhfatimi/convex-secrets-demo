@@ -22,3 +22,8 @@ export function newCredentials(): { username: string; password: string } {
     password: randomString(BASE64URL, 32),
   };
 }
+
+/** A visibly fake value for the put form. */
+export function fakeValue(): string {
+  return `demo-${randomString(BASE32, 24)}`;
+}

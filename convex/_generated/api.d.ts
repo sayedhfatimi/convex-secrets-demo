@@ -12,6 +12,7 @@ import type * as auth from "../auth.js";
 import type * as errors from "../errors.js";
 import type * as guard from "../guard.js";
 import type * as limits from "../limits.js";
+import type * as secrets from "../secrets.js";
 import type * as users from "../users.js";
 
 import type {
@@ -25,6 +26,7 @@ declare const fullApi: ApiFromModules<{
   errors: typeof errors;
   guard: typeof guard;
   limits: typeof limits;
+  secrets: typeof secrets;
   users: typeof users;
 }>;
 
