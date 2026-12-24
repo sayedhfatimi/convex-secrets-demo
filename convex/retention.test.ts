@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { ConvexError } from "convex/values";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -117,6 +118,23 @@ describe("retention", () => {
     await erase(t);
     expect(await users(t)).toEqual([]);
     expect((await stored(t, bad.id)).sealed).toBeNull();
+  });
+
+  test("a skipped person's log carries a ConvexError's code", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    const person = await signUp(t);
+    vi.advanceTimersByTime(25 * HOUR);
+    const failing = vi
+      .spyOn(secrets, "deleteGroup")
+      .mockRejectedValue(new ConvexError({ code: "BOOM" }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await erase(t);
+    expect(warn).toHaveBeenCalledWith(
+      `retention: skipped person ${person.id}: BOOM`,
+    );
+    failing.mockRestore();
+    warn.mockRestore();
   });
 
   test("events older than 24 hours are pruned", async () => {
