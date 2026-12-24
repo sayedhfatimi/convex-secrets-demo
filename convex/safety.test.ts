@@ -107,12 +107,25 @@ const PUBLIC = [
   "users.me",
 ];
 
+/** The public functions Convex Auth builds: no builder call of ours. */
+const FROM_CONVEX_AUTH = [
+  "auth.isAuthenticated",
+  "auth.refreshSession",
+  "auth.signOut",
+  "auth.signUpWithUsernamePassword",
+];
+
+/** Each public builder call in a module's source. */
+const builderCalls = (source: string) => [
+  ...source.matchAll(/(?<![.\w])(?:query|mutation|action)\(/g),
+];
+
 /**
  * Each public builder call whose handler is not wrapped in `surface`. A
  * call runs to its closing `});` or to the next builder call.
  */
 function unsurfaced(path: string, source: string): string[] {
-  const calls = [...source.matchAll(/(?<![.\w])(?:query|mutation|action)\(/g)];
+  const calls = builderCalls(source);
   return calls.flatMap((call, i) => {
     const at = call.index;
     const close = source.indexOf("\n});", at);
@@ -146,11 +159,19 @@ describe("safety", () => {
     }
   });
 
-  test("every public handler runs inside surface", () => {
+  test("every public handler runs inside surface", async () => {
     const own = Object.entries(sources).filter(([path]) => isModule(path));
     // Sanity: the scan reads the modules that declare public functions.
     expect(own.map(([path]) => path)).toContain("./users.ts");
     expect(own.flatMap(([path, s]) => unsurfaced(path, s))).toEqual([]);
+    // The scan reads source text: an aliased or one-line builder would slip
+    // past it, so it must have seen as many calls as there are functions.
+    const names = (await publicFunctions()).map((f) => f.name);
+    const fromAuth = names.filter((n) => n.startsWith("auth."));
+    expect(fromAuth.sort()).toEqual(FROM_CONVEX_AUTH);
+    expect(own.flatMap(([, s]) => builderCalls(s))).toHaveLength(
+      names.length - fromAuth.length,
+    );
   });
 
   test("the args scan catches a forbidden field, nested too", () => {
