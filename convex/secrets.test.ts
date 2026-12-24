@@ -204,6 +204,31 @@ describe("secrets", () => {
     expect(await events()).toHaveLength(60);
   });
 
+  test("concurrent first puts make one group and each spend a new-group token", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12) });
+    const { t } = setup();
+    const person = await signUp(t);
+    const newGroups = async () =>
+      (
+        await t.run((ctx) =>
+          rateLimiter.getValue(ctx, "groupsPerPerson", { key: person.id }),
+        )
+      ).value;
+    const before = await newGroups();
+
+    // Every put's `admitPut` commits before any of them has made the group,
+    // so each sees none and takes a token. R22: the over-count is kept.
+    await Promise.all(
+      Array.from({ length: 5 }, (_, i) => put(person, `s${i}`)),
+    );
+
+    expect(await list(person)).toHaveLength(5);
+    expect(await person.as.query(api.stored.storedRecords, {})).not.toBeNull();
+    const events = await person.as.query(api.activity.myActivity, {});
+    expect(events.filter((e) => e.kind === "group_created")).toHaveLength(1);
+    expect(before - (await newGroups())).toBe(5);
+  });
+
   test("a spent daily allowance refuses puts", async () => {
     vi.useFakeTimers();
     const { t } = setup();

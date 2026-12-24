@@ -169,9 +169,11 @@ export function App() {
               </p>
               <p>
                 You can put 100 times a day, and start a new group (a first put,
-                or the first put after Delete all) 20 times a day. Every put
-                takes one of your 20 writes a minute, even one that is refused;
-                a refused put spends nothing from the budgets everyone shares.
+                or the first put after Delete all) up to 20 times a day (first
+                puts sent at the same moment can each use one up, though only
+                one group is made). Every put takes one of your 20 writes a
+                minute, even one that is refused; a refused put spends nothing
+                from the budgets everyone shares.
               </p>
               <p>
                 The keyring&apos;s declaration, first on the right, says{" "}

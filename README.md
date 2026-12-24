@@ -39,7 +39,7 @@ Sign-in is Convex Auth 2.1.0 with username and password, as in the [convex-objec
 - **Sign-ups.** One every 3 seconds in bursts of 10, and 1,000 a day, across the demo.
 - **Writes** (put, delete, delete all, the guess, rotate, release, check): 20 a minute per person, in bursts of 10.
 - **Puts.** 100 a day per person, 5,000 a day in all.
-- **New groups.** Starting a new group (a first put, or the first put after "Delete all"): 20 a day per person.
+- **New groups.** Starting a new group (a first put, or the first put after "Delete all"): up to 20 a day per person. Puts sent at the same moment before the group exists can each use one up, though only one group is made.
 - **Rotations and releases.** 20 of each a day per person.
 - **Check.** One every 10 seconds across the demo.
 - **How they are taken.** Daily windows reset at 00:00 UTC. A delete and a guess take their limits in the mutation that does the work, so a refused or failed one spends nothing. A put is an action with two mutations. The first, `admitPut`, takes the `writes` token, checks the value's size and, before a group is made, checks that the daily puts limits aren't used up and takes one of the person's new groups: the `writes` token stays taken even when the put is refused. The second does the put and takes the puts limits, so a refused or failed put spends no shared budget. Rotate, release and check have to be actions: each first runs one internal mutation, `admit`, which checks the sign-in, that there is something to act on and the limit, in one transaction. Once admitted, the token is spent, even if the component then fails.
