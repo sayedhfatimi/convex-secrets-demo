@@ -74,9 +74,9 @@ function Spends({ what }: { what: string }) {
   return (
     <p>
       {what} is an action, so a mutation (<code>admit</code>) lets it through
-      first: it signs you in and takes a token from its limit in one
-      transaction, so a refusal spends nothing. Once let through, the token is
-      spent, even if the component then fails.
+      first: it checks you&apos;re signed in and takes a token from its limit in
+      one transaction, so a refusal spends nothing. Once let through, the token
+      is spent, even if the component then fails.
     </p>
   );
 }
@@ -157,7 +157,7 @@ export function App() {
                 events are plain text, stored unencrypted, and they appear in
                 errors (<a href={doc("security")}>Security</a>). A{" "}
                 <code>last4</code> or <code>first8</code> hint is part of the
-                value, and a stored ciphertext is as long as the value&apos;s
+                value, and a stored ciphertext decodes to the value&apos;s UTF-8
                 bytes plus 29 (<a href={doc("format")}>Stored format</a>).
               </p>
               <p>
@@ -369,7 +369,8 @@ export function App() {
             <li>
               <strong>KEK rotation and moves between keyrings</strong>: they are
               operator steps. <a href={doc("env-keys")}>Env keys</a> links the
-              full procedure, with its confirming pass.
+              full procedure, with its confirming pass, and{" "}
+              <a href={doc("rotation")}>Rotation</a> covers moves.
             </li>
             <li>
               <strong>A worker outside Convex opening released values</strong>:
