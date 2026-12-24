@@ -3,9 +3,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { rateLimiter } from "./limits";
+import { RETENTION_MS } from "./retention";
 import { secrets } from "./secrets";
 import {
   type Demo,
+  drain,
   type Person,
   put,
   refusal,
@@ -16,6 +18,7 @@ import {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 const list = (person: Person) => person.as.query(api.secrets.listSecrets, {});
@@ -231,6 +234,51 @@ describe("secrets", () => {
     }
     const { page } = await t.run((ctx) => secrets.events(ctx, {}));
     expect(page).toEqual([]);
+  });
+
+  test("a put racing its own erasure leaves no group", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    const person = await signUp(t);
+    const group = `user:${person.id}`;
+    // Old enough for retention, which runs after the action has checked the
+    // person and before it makes the group.
+    await t.run((ctx) =>
+      ctx.db.patch("users", person.id, {
+        createdAt: Date.now() - RETENTION_MS - 1,
+      }),
+    );
+    const createGroup = secrets.createGroup.bind(secrets);
+    const spy = vi
+      .spyOn(secrets, "createGroup")
+      .mockImplementationOnce(async (ctx, args) => {
+        await t.mutation(internal.retention.run, {});
+        const made = await createGroup(ctx, args);
+        expect(made.created).toBe(true);
+        return made;
+      });
+
+    expect(await refusal(put(person, "openai-key"))).toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
+
+    expect(spy).toHaveBeenCalledOnce();
+    expect(await t.run((ctx) => secrets.sealed(ctx, { group }))).toBeNull();
+    await drain(t);
+  });
+
+  test("a refused first put of a signed-in person keeps the group", async () => {
+    const { t } = setup();
+    const person = await signUp(t);
+
+    expect(await refusal(put(person, "a", "x".repeat(257)))).toMatchObject({
+      code: "TOO_LONG",
+    });
+
+    // Only an erased person's group is deleted: another put by the same
+    // person may own this one.
+    const group = `user:${person.id}`;
+    expect(await t.run((ctx) => secrets.sealed(ctx, { group }))).not.toBeNull();
   });
 
   test("a mutation put into a missing group surfaces wrong_context", async () => {

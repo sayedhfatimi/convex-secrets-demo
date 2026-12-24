@@ -1,5 +1,5 @@
 import { Secrets } from "@sayedhfatimi/convex-secrets";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { action, internalMutation, mutation, query } from "./_generated/server";
 import {
@@ -10,7 +10,7 @@ import {
   YOUR_DAILY_PUTS,
   YOUR_LIMIT,
 } from "./errors";
-import { requirePerson, throttle } from "./guard";
+import { groupOf, requirePerson, throttle } from "./guard";
 import { rateLimiter } from "./limits";
 
 /** The demo's caps, under the component's 100 secrets and 32 KiB. */
@@ -48,10 +48,26 @@ export const putSecret = action({
   args: putArgs,
   returns: v.null(),
   handler: surface(async (ctx, args: PutArgs): Promise<null> => {
-    const { group } = await requirePerson(ctx);
+    const { userId, group } = await requirePerson(ctx);
     // Idempotent: it makes the data key on the first put only.
-    await secrets.createGroup(ctx, { group, keyring: "demo" });
-    await ctx.runMutation(internal.secrets.putChecked, args);
+    const { created } = await secrets.createGroup(ctx, {
+      group,
+      keyring: "demo",
+    });
+    try {
+      await ctx.runMutation(internal.secrets.putChecked, args);
+    } catch (error) {
+      // Erased while this put ran, after retention had passed: nothing else
+      // would delete the group just made.
+      if (
+        created &&
+        error instanceof ConvexError &&
+        error.data?.code === "UNAUTHENTICATED"
+      ) {
+        await ctx.runMutation(internal.secrets.deleteOrphan, { userId });
+      }
+      throw error;
+    }
     return null;
   }),
 });
@@ -79,6 +95,18 @@ export const putChecked = internalMutation({
     await rateLimiter.limit(ctx, "putsDaily");
     return null;
   }),
+});
+
+/** Deletes the group of a person whose `users` row is gone, and only then. */
+export const deleteOrphan = internalMutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    if ((await ctx.db.get("users", userId)) === null) {
+      await secrets.deleteGroup(ctx, { group: groupOf(userId) });
+    }
+    return null;
+  },
 });
 // #endregion
 
