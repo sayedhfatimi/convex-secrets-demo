@@ -505,7 +505,8 @@ input.ciphertext {
 
 .event-put,
 .event-group_created,
-.event-dek_rotated {
+.event-dek_rotated,
+.event-kek_rotated {
   color: var(--pass);
 }
 
