@@ -55,7 +55,8 @@ export const releaseAndOpen = action({
       () => secrets.releaseKey(ctx, { group, purpose: "demo" }),
       () => secrets.sealed(ctx, { group }),
     );
-    // Deleted since it was admitted.
+    // Deleted since it was admitted: the release above is still recorded, as
+    // in the docs' flow.
     if (pair === null) return [];
     const opened = await openSealed(pair.key, pair.sealed);
     return await Promise.all(
