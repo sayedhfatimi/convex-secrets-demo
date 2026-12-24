@@ -100,30 +100,105 @@ describe("secrets", () => {
     const refused = results.flatMap((r) =>
       r.status === "rejected" ? [r.reason.data.code] : [],
     );
-    expect(refused).toEqual(Array(10).fill("YOUR_LIMIT"));
+    // Each put takes a writes token, refused or not: the bucket of 10 lets
+    // ten through to the cap and stops the other five.
+    expect(refused.sort()).toEqual([
+      ...Array(5).fill("TOO_FAST"),
+      ...Array(5).fill("YOUR_LIMIT"),
+    ]);
   });
 
-  test("a refused put spends no limit", async () => {
+  test("a refused put spends no shared budget", async () => {
     vi.useFakeTimers();
     const { t } = setup();
     const person = await signUp(t);
     await fill(t, person, 9);
     await put(person, "s9");
     const before = await spent(t, person.id);
+    // The shared budgets are untouched; the person's writes token is gone.
+    const left = (refused: number) => ({
+      ...before,
+      writes: before.writes - refused,
+    });
 
     expect(await refusal(put(person, "one-more"))).toMatchObject({
       code: "YOUR_LIMIT",
     });
+    expect(await spent(t, person.id)).toEqual(left(1));
     expect(await refusal(put(person, "s0", "x".repeat(257)))).toMatchObject({
       code: "TOO_LONG",
     });
+    expect(await spent(t, person.id)).toEqual(left(2));
     // Refused by the component's own `put`, after every check has passed.
     const hint = { text: "h".repeat(65) };
     expect(await refusal(put(person, "s0", "v", hint))).toMatchObject({
       code: "invalid_argument",
     });
+    expect(await spent(t, person.id)).toEqual(left(3));
+  });
 
-    expect(await spent(t, person.id)).toEqual(before);
+  test("a burst of refused puts reaches TOO_FAST", async () => {
+    vi.useFakeTimers();
+    const { t } = setup();
+    const person = await signUp(t);
+    const tooLong = () => refusal(put(person, "a", "x".repeat(257)));
+
+    for (let i = 0; i < 10; i++) {
+      expect(await tooLong()).toMatchObject({ code: "TOO_LONG" });
+    }
+    expect(await tooLong()).toEqual({
+      code: "TOO_FAST",
+      message: "Slow down a little, then try again.",
+    });
+
+    const other = await signUp(t);
+    await put(other, "a");
+    expect(await list(other)).toHaveLength(1);
+  });
+
+  test("a refused put creates no group", async () => {
+    const { t } = setup();
+    const person = await signUp(t);
+
+    expect(await refusal(put(person, "a", "x".repeat(257)))).toMatchObject({
+      code: "TOO_LONG",
+    });
+
+    const group = `user:${person.id}`;
+    expect(await t.run((ctx) => secrets.sealed(ctx, { group }))).toBeNull();
+    expect(await person.as.query(api.activity.myActivity, {})).toEqual([]);
+  });
+
+  test("the refused-put and deleteAll loop is bounded", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12) });
+    const { t } = setup();
+    const person = await signUp(t);
+    const events = async () =>
+      (await t.run((ctx) => secrets.events(ctx, { limit: 200 }))).page;
+    const clear = () => person.as.mutation(api.secrets.deleteAll, {});
+    // Each cycle takes two writes tokens, which refill at one every 3 s.
+    const pause = () => vi.advanceTimersByTime(6000);
+
+    for (let i = 0; i < 10; i++) {
+      expect(await refusal(put(person, "a", "x".repeat(257)))).toMatchObject({
+        code: "TOO_LONG",
+      });
+      await clear();
+      pause();
+    }
+    expect(await events()).toEqual([]);
+
+    for (let i = 0; i < 20; i++) {
+      await put(person, "a");
+      await clear();
+      pause();
+    }
+    expect(await refusal(put(person, "a"))).toEqual({
+      code: "YOUR_DAILY_LIMIT",
+      message: "You've started over too many times today. Try again tomorrow.",
+    });
+    // group_created, put and group_deleted for each of the 20.
+    expect(await events()).toHaveLength(60);
   });
 
   test("a spent daily allowance refuses puts", async () => {
@@ -267,12 +342,12 @@ describe("secrets", () => {
     await drain(t);
   });
 
-  test("a refused first put of a signed-in person keeps the group", async () => {
+  test("a first put the component refuses keeps the group", async () => {
     const { t } = setup();
     const person = await signUp(t);
 
-    expect(await refusal(put(person, "a", "x".repeat(257)))).toMatchObject({
-      code: "TOO_LONG",
+    expect(await refusal(put(person, "openai\u200bkey"))).toMatchObject({
+      code: "invalid_argument",
     });
 
     // Only an erased person's group is deleted: another put by the same

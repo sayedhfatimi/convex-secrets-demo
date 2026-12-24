@@ -7,6 +7,7 @@ import {
   refuse,
   surface,
   TOO_LONG,
+  YOUR_DAILY_GROUPS,
   YOUR_DAILY_PUTS,
   YOUR_LIMIT,
 } from "./errors";
@@ -42,18 +43,28 @@ type PutArgs = {
 const putArgs = { name: v.string(), value: v.string(), hint: vHint };
 
 // #region put
-// An action, because making the group's data key needs one. The put itself is
-// a mutation: a refusal there rolls back its limits and its cap together.
+const isTooLong = (value: string): boolean =>
+  new TextEncoder().encode(value).length > MAX_VALUE_BYTES;
+
+// An action, because making the group's data key needs one. It runs two
+// mutations: `admitPut` commits what a put costs the person even if it is
+// refused, and `putChecked` does the put, where a refusal rolls back the
+// shared budgets and the cap together.
 export const putSecret = action({
   args: putArgs,
   returns: v.null(),
   handler: surface(async (ctx, args: PutArgs): Promise<null> => {
-    const { userId, group } = await requirePerson(ctx);
-    // Idempotent: it makes the data key on the first put only.
-    const { created } = await secrets.createGroup(ctx, {
-      group,
-      keyring: "demo",
+    const admitted = await ctx.runMutation(internal.secrets.admitPut, {
+      value: args.value,
     });
+    if ("refusal" in admitted) {
+      refuse(admitted.refusal.code, admitted.refusal.message);
+    }
+    const { userId, group } = await requirePerson(ctx);
+    // Only when there is no group yet; idempotent if another put made one.
+    const { created } = admitted.create
+      ? await secrets.createGroup(ctx, { group, keyring: "demo" })
+      : { created: false };
     try {
       await ctx.runMutation(internal.secrets.putChecked, args);
     } catch (error) {
@@ -72,20 +83,58 @@ export const putSecret = action({
   }),
 });
 
+type Admitted =
+  | { create: boolean }
+  | { refusal: { code: string; message: string } };
+
+/**
+ * The first step of a put. It takes the person's `writes` token and, before
+ * their group is made, one of `groupsPerPerson`. It returns a refusal rather
+ * than throwing it, so that the token stays taken.
+ */
+export const admitPut = internalMutation({
+  args: { value: v.string() },
+  returns: v.union(
+    v.object({ create: v.boolean() }),
+    v.object({
+      refusal: v.object({ code: v.string(), message: v.string() }),
+    }),
+  ),
+  handler: surface(
+    async (ctx, { value }: { value: string }): Promise<Admitted> => {
+      const { userId, group } = await requirePerson(ctx);
+      await throttle(ctx, userId);
+      if (isTooLong(value)) {
+        return { refusal: { code: "TOO_LONG", message: TOO_LONG } };
+      }
+      if ((await secrets.sealed(ctx, { group })) !== null) {
+        return { create: false };
+      }
+      const { ok } = await rateLimiter.check(ctx, "groupsPerPerson", {
+        key: userId,
+      });
+      if (!ok) {
+        return {
+          refusal: { code: "YOUR_DAILY_LIMIT", message: YOUR_DAILY_GROUPS },
+        };
+      }
+      await rateLimiter.limit(ctx, "groupsPerPerson", { key: userId });
+      return { create: true };
+    },
+  ),
+});
+
 export const putChecked = internalMutation({
   args: putArgs,
   returns: v.null(),
   handler: surface(async (ctx, { name, value, hint }: PutArgs) => {
     // The group comes from the caller here too, never from an argument.
     const { userId, group } = await requirePerson(ctx);
-    await throttle(ctx, userId);
     const mine = await rateLimiter.check(ctx, "putsPerPerson", { key: userId });
     const daily = await rateLimiter.check(ctx, "putsDaily");
     if (!mine.ok) refuse("YOUR_DAILY_LIMIT", YOUR_DAILY_PUTS);
     if (!daily.ok) refuse("DAILY_LIMIT", DAILY_LIMIT);
-    if (new TextEncoder().encode(value).length > MAX_VALUE_BYTES) {
-      refuse("TOO_LONG", TOO_LONG);
-    }
+    if (isTooLong(value)) refuse("TOO_LONG", TOO_LONG);
     const stored = await secrets.list(ctx, { group });
     if (stored.length >= MAX_SECRETS && !stored.some((s) => s.name === name)) {
       refuse("YOUR_LIMIT", YOUR_LIMIT);

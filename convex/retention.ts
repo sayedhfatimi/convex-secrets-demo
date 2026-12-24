@@ -37,6 +37,7 @@ async function erasePerson(
     "putsPerPerson",
     "rotationsPerPerson",
     "releasesPerPerson",
+    "groupsPerPerson",
   ] as const) {
     await rateLimiter.reset(ctx, limit, { key: person });
   }

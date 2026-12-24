@@ -39,9 +39,10 @@ Sign-in is Convex Auth 2.1.0 with username and password, as in the [convex-objec
 - **Sign-ups.** One every 3 seconds in bursts of 10, and 1,000 a day, across the demo.
 - **Writes** (put, delete, delete all, the guess, rotate, release, check): 20 a minute per person, in bursts of 10.
 - **Puts.** 100 a day per person, 5,000 a day in all.
+- **New groups.** Starting a new group (a first put, or the first put after "Delete all"): 20 a day per person.
 - **Rotations and releases.** 20 of each a day per person.
 - **Check.** One every 10 seconds across the demo.
-- **How they are taken.** Daily windows reset at 00:00 UTC. A put, a delete and a guess take their limits in the mutation that does the work, so a refused or failed one spends nothing. Rotate, release and check have to be actions: each first runs one internal mutation, `admit`, which checks the sign-in, that there is something to act on and the limit, in one transaction. Once admitted, the token is spent, even if the component then fails.
+- **How they are taken.** Daily windows reset at 00:00 UTC. A delete and a guess take their limits in the mutation that does the work, so a refused or failed one spends nothing. A put is an action with two mutations. The first, `admitPut`, takes the `writes` token, checks the value's size and, before a group is made, takes one of the person's new groups: the `writes` token stays taken even when the put is refused. The second does the put and takes the puts limits, so a refused or failed put spends no shared budget. Rotate, release and check have to be actions: each first runs one internal mutation, `admit`, which checks the sign-in, that there is something to act on and the limit, in one transaction. Once admitted, the token is spent, even if the component then fails.
 - **People are erased 24 hours after sign-up.** A cron every 5 minutes erases each one: their group (every secret and the wrapped data key), Convex Auth sessions, username, per-person limits and user row. A run takes at most 50 steps, and a person whose step fails is skipped and tried again on the next run.
 - **Events are erased 24 hours after they happen**, by their own age and not their person's, so a late put's record and the `group_deleted` record can outlive the person by up to a day. The same cron calls `pruneEvents` when nobody is due.
 - No cookies, no analytics, no web fonts and no third-party requests from the page. The sign-in stays in the browser's local storage.
@@ -50,8 +51,8 @@ Sign-in is Convex Auth 2.1.0 with username and password, as in the [convex-objec
 
 1. **Convex Auth leaves a little residue** per sign-up (the password component's row and the core's `createdUserIds` row), as in the convex-objects demo. The daily sign-up limit bounds it.
 2. **Sign-ups are anonymous.** Only the global limits stop someone using up a daily budget.
-3. **A refused first put can leave an empty group**, with its wrapped data key: the action makes the group before the put is checked. It stays until "Delete all" or retention removes it.
-4. **The limits don't bound every call.** Queries aren't rate-limited, and a refused or failed mutation rolls back the token it took, so it can be repeated.
+3. **A first put that the component refuses can leave an empty group**, with its wrapped data key: a name with an invisible character, say, is `invalid_argument` only once the group exists. (A put the demo itself refuses as too long makes none.) It stays until "Delete all" or retention removes it, and the limit on new groups bounds how often one can be made.
+4. **The limits don't bound every call.** Queries aren't rate-limited, and a refused or failed mutation rolls back the token it took, so it can be repeated. A put's `writes` token is the exception: `admitPut` commits it first.
 5. **Erasing doesn't reach a backup.** `deleteGroup` removes the wrapped data key from the live tables only: a backup taken before still holds it, and opens while the keyring's key exists ([Security](https://convex-secrets.dev/security/)).
 
 ## Run it yourself
