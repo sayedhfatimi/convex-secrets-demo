@@ -4,7 +4,7 @@ import { surface } from "./errors";
 import { requirePerson, throttle } from "./guard";
 import { secrets } from "./secrets";
 
-// #region check
+// #region use
 /**
  * Whether the two strings have the same UTF-8 bytes, in time that depends on
  * the guess's length only: no early return at the first difference.

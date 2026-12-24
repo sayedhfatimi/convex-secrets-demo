@@ -38,7 +38,9 @@ export function Rotate() {
         )}
       </div>
       <p aria-live="polite">
-        {rotated !== undefined && group !== null && (
+        {/* Only while it is still the group's key: "Delete all" and a new put
+            start the group over. */}
+        {rotated !== undefined && group?.dekVersion === rotated && (
           <>
             Rotated: <code className="token">dekVersion {rotated}</code>. Every
             ciphertext above changed, and the values still match.

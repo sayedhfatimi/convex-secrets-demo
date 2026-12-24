@@ -29,7 +29,8 @@ function Row({ secret }: { secret: Stored }) {
     <li>
       <div className="object-head">
         <code className="object-name">{secret.name}</code>
-        {secret.hint !== undefined && (
+        {/* A hint of only spaces would show as an empty chip. */}
+        {secret.hint !== undefined && secret.hint.trim() !== "" && (
           <code className="token">{secret.hint}</code>
         )}
         <span className="small muted">updated {clock(secret.updatedAt)}</span>
@@ -118,9 +119,13 @@ export function Secrets() {
         {choice === "text" && (
           <label className="field">
             <span>Hint text</span>
+            {/* Required, and not only spaces: an empty `{ text }` is no hint. */}
             <input
               value={text}
+              required
               maxLength={64}
+              pattern=".*\S.*"
+              title="Type the hint, or pick none."
               onChange={(e) => setText(e.target.value)}
             />
           </label>
