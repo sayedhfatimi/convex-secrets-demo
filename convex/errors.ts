@@ -12,6 +12,8 @@ export const YOUR_DAILY_ROTATIONS =
 export const YOUR_DAILY_RELEASES =
   "You've used this session's releases for today.";
 export const NO_SECRETS = "Put a secret first.";
+export const ROTATING =
+  "Your data key is being rotated. Try again in a moment.";
 export const TOO_LONG = "Values in this demo are at most 256 bytes.";
 export const SIGN_IN = "Sign in to use the demo.";
 

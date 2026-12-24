@@ -93,7 +93,10 @@ async function publicFunctions() {
 
 /** Sanity: the scans really see the app's public surface. */
 const PUBLIC = [
+  "activity.myActivity",
   "auth.signUpWithUsernamePassword",
+  "check.runCheck",
+  "release.releaseAndOpen",
   "rotate.rotateMyKey",
   "secrets.deleteAll",
   "secrets.deleteSecret",
