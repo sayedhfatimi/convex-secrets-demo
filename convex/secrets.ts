@@ -89,8 +89,9 @@ type Admitted =
 
 /**
  * The first step of a put. It takes the person's `writes` token and, before
- * their group is made, one of `groupsPerPerson`. It returns a refusal rather
- * than throwing it, so that the token stays taken.
+ * their group is made, checks the puts limits (`putChecked` takes them) and
+ * takes one of `groupsPerPerson`. It returns a refusal rather than throwing
+ * it, so that the `writes` token stays taken.
  */
 export const admitPut = internalMutation({
   args: { value: v.string() },
@@ -109,6 +110,18 @@ export const admitPut = internalMutation({
       }
       if ((await secrets.sealed(ctx, { group })) !== null) {
         return { create: false };
+      }
+      // Checked here too, so a put they would refuse makes no group.
+      const mine = await rateLimiter.check(ctx, "putsPerPerson", {
+        key: userId,
+      });
+      if (!mine.ok) {
+        return {
+          refusal: { code: "YOUR_DAILY_LIMIT", message: YOUR_DAILY_PUTS },
+        };
+      }
+      if (!(await rateLimiter.check(ctx, "putsDaily")).ok) {
+        return { refusal: { code: "DAILY_LIMIT", message: DAILY_LIMIT } };
       }
       const { ok } = await rateLimiter.check(ctx, "groupsPerPerson", {
         key: userId,

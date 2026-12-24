@@ -87,9 +87,12 @@ describe("secrets", () => {
   });
 
   test("a burst of 15 concurrent puts stores at most 10", async () => {
+    // Frozen time: the bucket doesn't refill during the burst.
+    vi.useFakeTimers();
     const { t } = setup();
     const person = await signUp(t);
-    // Half full with a full bucket, so the cap is what stops the burst.
+    // Half full with a full bucket: the burst meets both the cap and the
+    // bucket.
     await fill(t, person, 5);
 
     const results = await Promise.allSettled(
@@ -219,6 +222,45 @@ describe("secrets", () => {
       code: "DAILY_LIMIT",
     });
     expect(await list(other)).toEqual([]);
+  });
+
+  test("a first put refused on the daily puts limit makes no group", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 12) });
+    const { t } = setup();
+    const person = await signUp(t);
+    await put(person, "a");
+    await person.as.mutation(api.secrets.deleteAll, {});
+    const state = () =>
+      t.run(async (ctx) => ({
+        events: (await secrets.events(ctx, { limit: 200 })).page,
+        newGroups: (
+          await rateLimiter.getValue(ctx, "groupsPerPerson", { key: person.id })
+        ).value,
+      }));
+    const before = await state();
+    const refusedWithNoGroup = async (code: string, message: string) => {
+      expect(await refusal(put(person, "a"))).toEqual({ code, message });
+      expect(await person.as.query(api.stored.storedRecords, {})).toBeNull();
+      expect(await state()).toEqual(before);
+    };
+
+    await t.run((ctx) =>
+      rateLimiter.limit(ctx, "putsPerPerson", { key: person.id, count: 99 }),
+    );
+    await refusedWithNoGroup(
+      "YOUR_DAILY_LIMIT",
+      "You've used this session's puts for today.",
+    );
+
+    await t.run(async (ctx) => {
+      await rateLimiter.reset(ctx, "putsPerPerson", { key: person.id });
+      // One put of the 5,000 is already spent.
+      await rateLimiter.limit(ctx, "putsDaily", { count: 4999 });
+    });
+    await refusedWithNoGroup(
+      "DAILY_LIMIT",
+      "The demo's daily limit is reached. Try again tomorrow.",
+    );
   });
 
   test("a value over 256 bytes is refused", async () => {
