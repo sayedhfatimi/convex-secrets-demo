@@ -92,7 +92,14 @@ async function publicFunctions() {
 }
 
 /** Sanity: the scans really see the app's public surface. */
-const PUBLIC = ["auth.signUpWithUsernamePassword", "users.me"];
+const PUBLIC = [
+  "auth.signUpWithUsernamePassword",
+  "secrets.deleteAll",
+  "secrets.deleteSecret",
+  "secrets.listSecrets",
+  "secrets.putSecret",
+  "users.me",
+];
 
 /**
  * Each public builder call whose handler is not wrapped in `surface`. A

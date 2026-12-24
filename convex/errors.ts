@@ -6,6 +6,8 @@ export const DAILY_LIMIT =
   "The demo's daily limit is reached. Try again tomorrow.";
 export const TOO_FAST = "Slow down a little, then try again.";
 export const YOUR_LIMIT = "You have 10 secrets. Delete one first.";
+export const YOUR_DAILY_PUTS = "You've used this session's puts for today.";
+export const TOO_LONG = "Values in this demo are at most 256 bytes.";
 export const SIGN_IN = "Sign in to use the demo.";
 
 /** Refuse with a message production shows (it redacts plain `Error`s). */
