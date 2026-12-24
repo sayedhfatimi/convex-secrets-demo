@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 import { SecretsError } from "@sayedhfatimi/convex-secrets";
-import { ConvexError } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { query } from "./_generated/server";
 import { refuse, surface } from "./errors";
 import { requirePerson, throttle } from "./guard";
 import { setup, signUp } from "./test.setup";
@@ -102,7 +103,30 @@ describe("surface", () => {
   });
 
   test("surface returns the handler's result", async () => {
-    const handler = surface(async (_ctx: null, n: number) => n + 1);
-    expect(await handler(null, 1)).toBe(2);
+    const handler = surface(async (_ctx: null, { n }: { n: number }) => n + 1);
+    expect(await handler(null, { n: 1 })).toBe(2);
+  });
+
+  // Checked by `tsc`: an unused `@ts-expect-error` fails the build.
+  test("surface never makes unannotated args any", () => {
+    const destructured = query({
+      args: { name: v.string() },
+      returns: v.null(),
+      handler: surface(async (_ctx, { name }) => {
+        // @ts-expect-error unknown, not any
+        const _text: string = name;
+        return null;
+      }),
+    });
+    const whole = query({
+      args: { name: v.string() },
+      returns: v.null(),
+      handler: surface(async (_ctx, args) => {
+        // @ts-expect-error unknown, not any
+        const _text: string = args.name;
+        return null;
+      }),
+    });
+    expect([destructured.isPublic, whole.isPublic]).toEqual([true, true]);
   });
 });

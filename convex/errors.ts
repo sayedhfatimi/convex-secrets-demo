@@ -20,12 +20,10 @@ export function refuse(code: string, message: string): never {
  * data: the code, the message and identifiers only. Anything else passes
  * through unchanged.
  *
- * TypeScript infers `ctx` and the result through the wrapper, but not the
- * args: annotate them (`async (ctx, { name }: { name: string })`), which is
- * checked against the `args` validator. A destructured, unannotated
- * parameter would be `any`.
+ * Handlers annotate their args (`{ name }: { name: string }`): TypeScript can't
+ * infer them through a wrapper, so unannotated ones are `unknown`.
  */
-export function surface<Ctx, Args extends unknown[], R>(
+export function surface<Ctx, Args extends Record<string, unknown>[], R>(
   fn: (ctx: Ctx, ...args: Args) => Promise<R>,
 ): (ctx: Ctx, ...args: Args) => Promise<R> {
   return async (ctx, ...args) => {
