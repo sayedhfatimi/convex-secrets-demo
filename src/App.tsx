@@ -301,7 +301,8 @@ export function App() {
                 <code>key_released</code> event with its purpose (here{" "}
                 <code>demo</code>), which appears in Activity below. An empty
                 group is refused before any release, since each one widens
-                exposure.
+                exposure; a secret deleted in another tab at that moment can
+                still let one through, which is recorded and opens nothing.
               </p>
               <Spends what="A release" />
             </>

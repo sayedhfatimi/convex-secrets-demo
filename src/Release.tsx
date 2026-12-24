@@ -42,6 +42,9 @@ export function Release() {
     return <Refusal refusal={refusalOf(stored.error)} />;
   }
   const empty = stored.data.length === 0;
+  // `[]`: the group was emptied after the release was let through. Said even
+  // though the list is now empty and the data key may be gone.
+  const emptied = opened?.results.length === 0;
   // Results only while no rotation has happened since the click.
   const shown = opened && !empty && opened.at === dekVersion ? opened : null;
 
@@ -60,6 +63,12 @@ export function Release() {
         {empty && <span className="small muted">Put a secret first.</span>}
       </div>
       <div aria-live="polite">
+        {emptied && (
+          <p className="small muted">
+            Your group was emptied while this ran: the release is still
+            recorded, and there was nothing to open.
+          </p>
+        )}
         {shown && (
           <ul className="rows objects">
             {shown.results.map(({ name, matches }) => (
