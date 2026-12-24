@@ -7,6 +7,11 @@ export const DAILY_LIMIT =
 export const TOO_FAST = "Slow down a little, then try again.";
 export const YOUR_LIMIT = "You have 10 secrets. Delete one first.";
 export const YOUR_DAILY_PUTS = "You've used this session's puts for today.";
+export const YOUR_DAILY_ROTATIONS =
+  "You've used this session's rotations for today.";
+export const YOUR_DAILY_RELEASES =
+  "You've used this session's releases for today.";
+export const NO_SECRETS = "Put a secret first.";
 export const TOO_LONG = "Values in this demo are at most 256 bytes.";
 export const SIGN_IN = "Sign in to use the demo.";
 
