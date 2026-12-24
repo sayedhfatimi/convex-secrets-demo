@@ -11,6 +11,8 @@ export const YOUR_DAILY_ROTATIONS =
   "You've used this session's rotations for today.";
 export const YOUR_DAILY_RELEASES =
   "You've used this session's releases for today.";
+export const YOUR_DAILY_GROUPS =
+  "You've started over too many times today. Try again tomorrow.";
 export const NO_SECRETS = "Put a secret first.";
 export const ROTATING =
   "Your data key is being rotated. Try again in a moment.";

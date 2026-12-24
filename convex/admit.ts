@@ -16,9 +16,10 @@ type What = "rotate" | "release" | "check";
 
 // #region admit
 /**
- * The first step of each call that has to be an action: sign-in, something to
- * act on, then check-then-limit, in one transaction, so that a refusal spends
- * nothing. What fails after this has spent its token.
+ * The first step of a rotation, a release and a check, which have to be
+ * actions: sign-in, something to act on, then check-then-limit, in one
+ * transaction, so that a refusal spends nothing. What fails after this has
+ * spent its token. A put has its own first step, `admitPut`.
  */
 export const admit = internalMutation({
   args: {

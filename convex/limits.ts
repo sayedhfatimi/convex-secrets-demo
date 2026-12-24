@@ -20,6 +20,9 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   // Per person, then global: puts.
   putsPerPerson: { kind: "fixed window", rate: 100, period: DAY, start: 0 },
   putsDaily: { kind: "fixed window", rate: 5000, period: DAY, start: 0 },
+  // Per person: new groups. Each makes a data key and records group_created;
+  // deleteAll then records group_deleted.
+  groupsPerPerson: { kind: "fixed window", rate: 20, period: DAY, start: 0 },
   // Per person: data-key rotations and key releases.
   rotationsPerPerson: { kind: "fixed window", rate: 20, period: DAY, start: 0 },
   releasesPerPerson: { kind: "fixed window", rate: 20, period: DAY, start: 0 },

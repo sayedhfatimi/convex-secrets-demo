@@ -22,6 +22,7 @@ const PER_PERSON = [
   "putsPerPerson",
   "rotationsPerPerson",
   "releasesPerPerson",
+  "groupsPerPerson",
 ] as const;
 
 /** Runs retention and every round it schedules. */
@@ -79,13 +80,13 @@ describe("retention", () => {
         await rateLimiter.limit(ctx, name, { key: id, count: 3 });
       }
     });
-    expect(await limitValues(t, id)).toEqual([7, 97, 17, 17]);
+    expect(await limitValues(t, id)).toEqual([7, 97, 17, 17, 17]);
     await erase(t);
     expect(await users(t)).toEqual([]);
     expect(await stored(t, id)).toEqual({ list: [], sealed: null });
     expect(await sessions(t, id)).toEqual([]);
     expect(await username(t, id)).toBeNull();
-    expect(await limitValues(t, id)).toEqual([10, 100, 20, 20]);
+    expect(await limitValues(t, id)).toEqual([10, 100, 20, 20, 20]);
   });
 
   test("a person whose erasure throws doesn't stop the others", async () => {
