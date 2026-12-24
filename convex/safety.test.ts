@@ -174,6 +174,13 @@ describe("safety", () => {
     );
   });
 
+  test("admitPut takes the value's length, never the value", async () => {
+    const { admitPut } = await import("./secrets");
+    const { exportArgs } = admitPut as unknown as Required<Registered>;
+
+    expect(fieldNames(JSON.parse(exportArgs()))).toEqual(["bytes"]);
+  });
+
   test("the args scan catches a forbidden field, nested too", () => {
     const validator = v.object({
       a: v.object({ tenant: v.string() }),
