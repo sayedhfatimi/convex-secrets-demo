@@ -43,8 +43,9 @@ type PutArgs = {
 const putArgs = { name: v.string(), value: v.string(), hint: vHint };
 
 // #region put
-const isTooLong = (value: string): boolean =>
-  new TextEncoder().encode(value).length > MAX_VALUE_BYTES;
+const byteLength = (value: string): number =>
+  new TextEncoder().encode(value).length;
+const isTooLong = (bytes: number): boolean => bytes > MAX_VALUE_BYTES;
 
 // An action, because making the group's data key needs one. It runs two
 // mutations: `admitPut` commits what a put costs the person even if it is
@@ -55,7 +56,7 @@ export const putSecret = action({
   returns: v.null(),
   handler: surface(async (ctx, args: PutArgs): Promise<null> => {
     const admitted = await ctx.runMutation(internal.secrets.admitPut, {
-      value: args.value,
+      bytes: byteLength(args.value),
     });
     if ("refusal" in admitted) {
       refuse(admitted.refusal.code, admitted.refusal.message);
@@ -94,7 +95,7 @@ type Admitted =
  * it, so that the `writes` token stays taken.
  */
 export const admitPut = internalMutation({
-  args: { value: v.string() },
+  args: { bytes: v.number() },
   returns: v.union(
     v.object({ create: v.boolean() }),
     v.object({
@@ -102,10 +103,10 @@ export const admitPut = internalMutation({
     }),
   ),
   handler: surface(
-    async (ctx, { value }: { value: string }): Promise<Admitted> => {
+    async (ctx, { bytes }: { bytes: number }): Promise<Admitted> => {
       const { userId, group } = await requirePerson(ctx);
       await throttle(ctx, userId);
-      if (isTooLong(value)) {
+      if (isTooLong(bytes)) {
         return { refusal: { code: "TOO_LONG", message: TOO_LONG } };
       }
       if ((await secrets.sealed(ctx, { group })) !== null) {
@@ -147,7 +148,7 @@ export const putChecked = internalMutation({
     const daily = await rateLimiter.check(ctx, "putsDaily");
     if (!mine.ok) refuse("YOUR_DAILY_LIMIT", YOUR_DAILY_PUTS);
     if (!daily.ok) refuse("DAILY_LIMIT", DAILY_LIMIT);
-    if (isTooLong(value)) refuse("TOO_LONG", TOO_LONG);
+    if (isTooLong(byteLength(value))) refuse("TOO_LONG", TOO_LONG);
     const stored = await secrets.list(ctx, { group });
     if (stored.length >= MAX_SECRETS && !stored.some((s) => s.name === name)) {
       refuse("YOUR_LIMIT", YOUR_LIMIT);
