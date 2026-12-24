@@ -14,15 +14,19 @@ export function UseIt() {
   // A deleted name falls back to the first one stored.
   const name = names.includes(picked) ? picked : (names[0] ?? "");
   const [guess, setGuess] = useState("");
-  // The answer belongs to the name it was asked about.
-  const [answer, setAnswer] = useState<{ name: string; match: boolean }>();
+  // The answer belongs to the name and the guess it was asked about.
+  const [answer, setAnswer] = useState<{
+    name: string;
+    guess: string;
+    match: boolean;
+  }>();
   const { pending, refusal, run } = useRun();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setAnswer(undefined);
     const result = await run(() => check({ name, guess }));
-    if (result) setAnswer({ name, match: result.match });
+    if (result) setAnswer({ name, guess, match: result.match });
   };
 
   if (stored.status === "pending") return <p className="muted">Loading…</p>;
@@ -69,7 +73,7 @@ export function UseIt() {
         </div>
       </form>
       <p aria-live="polite">
-        {answer?.name === name && (
+        {answer?.name === name && answer.guess === guess && (
           <code className="token">{answer.match ? "match" : "no match"}</code>
         )}
       </p>

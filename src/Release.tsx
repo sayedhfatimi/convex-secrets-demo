@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "../convex/_generated/api";
 import { Refusal, refusalOf, useRun } from "./refusal";
 import { useSecrets } from "./Secrets";
+import { useStored } from "./Stored";
 
 const RELEASING = "https://convex-secrets.dev/releasing-keys/";
 
@@ -13,13 +14,27 @@ type Opened = FunctionReturnType<typeof api.release.releaseAndOpen>;
 export function Release() {
   const release = useAction(api.release.releaseAndOpen);
   const stored = useSecrets();
-  const [opened, setOpened] = useState<Opened>();
+  const sealed = useStored();
+  // The group's data key now: `undefined` before the first put or while loading.
+  const dekVersion =
+    sealed.status === "success" ? sealed.data?.dekVersion : undefined;
+  // The results, with the data key they were released under.
+  const [opened, setOpened] = useState<{ at?: number; results: Opened }>();
   const { pending, refusal, run } = useRun();
+
+  // A rotation, or "Delete all" and a new put, makes the results stale: clear
+  // them (React's way to reset state when a value changes, during render).
+  const [seen, setSeen] = useState(dekVersion);
+  if (seen !== dekVersion) {
+    setSeen(dekVersion);
+    setOpened(undefined);
+  }
 
   const start = async () => {
     setOpened(undefined);
+    const at = dekVersion;
     const result = await run(() => release({}));
-    if (result) setOpened(result);
+    if (result) setOpened({ at, results: result });
   };
 
   if (stored.status === "pending") return <p className="muted">Loading…</p>;
@@ -27,6 +42,8 @@ export function Release() {
     return <Refusal refusal={refusalOf(stored.error)} />;
   }
   const empty = stored.data.length === 0;
+  // Results only while no rotation has happened since the click.
+  const shown = opened && !empty && opened.at === dekVersion ? opened : null;
 
   return (
     <>
@@ -43,9 +60,9 @@ export function Release() {
         {empty && <span className="small muted">Put a secret first.</span>}
       </div>
       <div aria-live="polite">
-        {opened && !empty && (
+        {shown && (
           <ul className="rows objects">
-            {opened.map(({ name, matches }) => (
+            {shown.results.map(({ name, matches }) => (
               <li key={name}>
                 <div className="object-head">
                   <code className="object-name">{name}</code>
@@ -61,6 +78,10 @@ export function Release() {
           </ul>
         )}
       </div>
+      <p className="muted small">
+        A release that meets a rotation of your data key releases once more, so
+        Activity then shows a second <code>key_released</code>.
+      </p>
       <p className="muted small">
         20 releases a day. A release that fails after it was let through still
         spends one.
