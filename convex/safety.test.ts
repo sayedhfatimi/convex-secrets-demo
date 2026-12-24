@@ -94,10 +94,13 @@ async function publicFunctions() {
 /** Sanity: the scans really see the app's public surface. */
 const PUBLIC = [
   "auth.signUpWithUsernamePassword",
+  "rotate.rotateMyKey",
   "secrets.deleteAll",
   "secrets.deleteSecret",
   "secrets.listSecrets",
   "secrets.putSecret",
+  "stored.storedRecords",
+  "use.checkValue",
   "users.me",
 ];
 
@@ -194,7 +197,7 @@ describe("safety", () => {
 
   test("internal functions are not scanned as public", async () => {
     const names = (await publicFunctions()).map((f) => f.name);
-    for (const internal of ["users.create", "users.exists"]) {
+    for (const internal of ["admit.admit", "users.create", "users.exists"]) {
       expect(names).not.toContain(internal);
     }
   });

@@ -8,11 +8,15 @@
  * @module
  */
 
+import type * as admit from "../admit.js";
 import type * as auth from "../auth.js";
 import type * as errors from "../errors.js";
 import type * as guard from "../guard.js";
 import type * as limits from "../limits.js";
+import type * as rotate from "../rotate.js";
 import type * as secrets from "../secrets.js";
+import type * as stored from "../stored.js";
+import type * as use from "../use.js";
 import type * as users from "../users.js";
 
 import type {
@@ -22,11 +26,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  admit: typeof admit;
   auth: typeof auth;
   errors: typeof errors;
   guard: typeof guard;
   limits: typeof limits;
+  rotate: typeof rotate;
   secrets: typeof secrets;
+  stored: typeof stored;
+  use: typeof use;
   users: typeof users;
 }>;
 
