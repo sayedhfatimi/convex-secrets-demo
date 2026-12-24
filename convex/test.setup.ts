@@ -5,8 +5,9 @@ import { registerUsername } from "@convex-dev/auth/components/username/test";
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { register as registerSecrets } from "@sayedhfatimi/convex-secrets/test";
+import { ConvexError } from "convex/values";
 import { convexTest } from "convex-test";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
@@ -65,4 +66,33 @@ export async function signUp(t: Demo) {
  */
 export async function drain(t: Demo): Promise<void> {
   await t.finishAllScheduledFunctions(vi.runAllTimers);
+}
+
+export type Person = Awaited<ReturnType<typeof signUp>>;
+
+export const put = (
+  person: Person,
+  name: string,
+  value = "demo-value",
+  hint: "none" | "last4" | "first8" | { text: string } = "none",
+) => person.as.action(api.secrets.putSecret, { name, value, hint });
+
+/** The person's ciphertexts, by name. */
+export async function ciphertexts(
+  person: Person,
+): Promise<Record<string, string>> {
+  const stored = await person.as.query(api.stored.storedRecords, {});
+  return Object.fromEntries(
+    (stored?.secrets ?? []).map((s) => [s.name, s.ciphertext]),
+  );
+}
+
+/** The `ConvexError` data a call is refused with. */
+export async function refusal(call: Promise<unknown>): Promise<unknown> {
+  const error = await call.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(ConvexError);
+  return (error as ConvexError<Record<string, string>>).data;
 }

@@ -9,7 +9,7 @@ import { secrets } from "./secrets";
  * Whether the two strings have the same UTF-8 bytes, in time that depends on
  * the guess's length only: no early return at the first difference.
  */
-function sameBytes(guess: string, value: string): boolean {
+export function sameBytes(guess: string, value: string): boolean {
   const encoder = new TextEncoder();
   const a = encoder.encode(guess);
   const b = encoder.encode(value);

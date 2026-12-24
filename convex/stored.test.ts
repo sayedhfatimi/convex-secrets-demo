@@ -1,25 +1,12 @@
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
-import { setup, signUp } from "./test.setup";
+import { ciphertexts, type Person, put, setup, signUp } from "./test.setup";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
-
-type Person = Awaited<ReturnType<typeof signUp>>;
-
-const put = (person: Person, name: string, value = "demo-value") =>
-  person.as.action(api.secrets.putSecret, { name, value, hint: "none" });
-
-/** The person's ciphertexts, by name. */
-async function ciphertexts(person: Person): Promise<Record<string, string>> {
-  const stored = await person.as.query(api.stored.storedRecords, {});
-  return Object.fromEntries(
-    (stored?.secrets ?? []).map((s) => [s.name, s.ciphertext]),
-  );
-}
 
 const records = (person: Person) =>
   person.as.query(api.stored.storedRecords, {});

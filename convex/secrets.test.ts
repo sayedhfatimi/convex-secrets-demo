@@ -1,25 +1,22 @@
 /// <reference types="vite/client" />
-import { ConvexError } from "convex/values";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { rateLimiter } from "./limits";
 import { secrets } from "./secrets";
-import { type Demo, setup, signUp } from "./test.setup";
+import {
+  type Demo,
+  type Person,
+  put,
+  refusal,
+  setup,
+  signUp,
+} from "./test.setup";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
 });
-
-type Person = Awaited<ReturnType<typeof signUp>>;
-
-const put = (
-  person: Person,
-  name: string,
-  value = "demo-value",
-  hint: "none" | "last4" | "first8" | { text: string } = "none",
-) => person.as.action(api.secrets.putSecret, { name, value, hint });
 
 const list = (person: Person) => person.as.query(api.secrets.listSecrets, {});
 
@@ -41,16 +38,6 @@ const spent = (t: Demo, person: Id<"users">) =>
       .value,
     daily: (await rateLimiter.getValue(ctx, "putsDaily")).value,
   }));
-
-/** The `ConvexError` data a call is refused with. */
-async function refusal(call: Promise<unknown>): Promise<unknown> {
-  const error = await call.then(
-    () => undefined,
-    (e: unknown) => e,
-  );
-  expect(error).toBeInstanceOf(ConvexError);
-  return (error as ConvexError<Record<string, string>>).data;
-}
 
 describe("secrets", () => {
   test("put then list shows name and hint, never the value", async () => {
